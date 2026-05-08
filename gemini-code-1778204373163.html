@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GreenTrace - 碳足跡計算器</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .gradient-bg { background: linear-gradient(135deg, #2d5a27 0%, #4c9a43 100%); }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans text-gray-800">
+
+<div id="app" class="min-h-screen">
+    <header class="gradient-bg text-white py-8 shadow-lg">
+        <div class="container mx-auto px-4 text-center">
+            <h1 class="text-3xl font-bold mb-2">🌿 GreenTrace 碳足跡計算器</h1>
+            <p class="opacity-90">根據 2026 最新排放係數設計</p>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-10 grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        <div class="lg:col-span-2 space-y-6">
+            <section class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <h2 class="text-xl font-bold mb-4 flex items-center">
+                    <span class="mr-2">🏠</span> 居家能源
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-600 mb-1">每月用電量 (度)</label>
+                        <input type="number" v-model="form.electricity" class="w-full border-gray-300 rounded-lg p-2 bg-gray-50 focus:ring-2 focus:ring-green-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-600 mb-1">每月用水量 (度)</label>
+                        <input type="number" v-model="form.water" class="w-full border-gray-300 rounded-lg p-2 bg-gray-50 focus:ring-2 focus:ring-green-500">
+                    </div>
+                </div>
+            </section>
+
+            <section class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <h2 class="text-xl font-bold mb-4 flex items-center">
+                    <span class="mr-2">🚗</span> 交通運輸
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-600 mb-1">汽油消耗 (公升/月)</label>
+                        <input type="number" v-model="form.gasoline" class="w-full border-gray-300 rounded-lg p-2 bg-gray-50 focus:ring-2 focus:ring-green-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-600 mb-1">大眾運輸里程 (km/月)</label>
+                        <input type="number" v-model="form.publicTransport" class="w-full border-gray-300 rounded-lg p-2 bg-gray-50 focus:ring-2 focus:ring-green-500">
+                    </div>
+                </div>
+            </section>
+
+            <div class="text-xs text-gray-400">
+                註：計算依據 $E = \sum (AD \times EF)$。係數參考：電力 0.495, 汽油 2.201, 水 0.15。
+            </div>
+        </div>
+
+        <div class="lg:col-span-1">
+            <div class="bg-white p-8 rounded-3xl shadow-xl border border-green-100 sticky top-10 text-center">
+                <h3 class="text-lg font-bold text-gray-500 uppercase tracking-widest mb-4">預估月總排放量</h3>
+                <div class="text-6xl font-black text-green-600 mb-2">
+                    {{ totalEmissions.toFixed(1) }}
+                </div>
+                <div class="text-gray-500 mb-6 font-medium">kg CO₂e / 月</div>
+                
+                <div class="w-full bg-gray-100 h-4 rounded-full mb-6 overflow-hidden">
+                    <div class="bg-green-500 h-full transition-all duration-500" :style="{ width: progressWidth + '%' }"></div>
+                </div>
+
+                <div class="text-left space-y-4">
+                    <div class="p-4 bg-green-50 rounded-xl border border-green-100">
+                        <p class="text-sm text-green-800 font-bold mb-1">🌱 減碳建議：</p>
+                        <p class="text-sm text-green-700 leading-relaxed">{{ advice }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    const { createApp, ref, computed } = Vue;
+
+    createApp({
+        setup() {
+            // 排放係數定義 (Emission Factors)
+            const EF = {
+                electricity: 0.495, // kgCO2e/度
+                water: 0.15,        // kgCO2e/度
+                gasoline: 2.201,    // kgCO2e/公升
+                publicTransport: 0.04 // kgCO2e/km (平均值)
+            };
+
+            const form = ref({
+                electricity: 0,
+                water: 0,
+                gasoline: 0,
+                publicTransport: 0
+            });
+
+            const totalEmissions = computed(() => {
+                return (form.value.electricity * EF.electricity) +
+                       (form.value.water * EF.water) +
+                       (form.value.gasoline * EF.gasoline) +
+                       (form.value.publicTransport * EF.publicTransport);
+            });
+
+            const progressWidth = computed(() => {
+                // 假設一般成人月平均為 450kg
+                const percentage = (totalEmissions.value / 450) * 100;
+                return Math.min(percentage, 100);
+            });
+
+            const advice = computed(() => {
+                const total = totalEmissions.value;
+                if (total === 0) return "開始輸入你的生活數據，看看你的碳足跡！";
+                if (form.value.gasoline * EF.gasoline > total * 0.5) {
+                    return "你的交通碳排佔比較高，考慮增加共乘或切換為電動運具。";
+                }
+                if (form.value.electricity > 300) {
+                    return "用電量較大，建議檢查老舊家電，並將空調維持在 26-28°C。";
+                }
+                if (total < 200) {
+                    return "太棒了！你的生活方式非常環保，繼續保持。";
+                }
+                return "每減少 10 度電，就等於為地球種了 0.5 棵樹。";
+            });
+
+            return {
+                form,
+                totalEmissions,
+                progressWidth,
+                advice
+            }
+        }
+    }).mount('#app');
+</script>
+
+</body>
+</html>
